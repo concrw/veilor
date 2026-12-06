@@ -1812,6 +1812,10 @@ export interface LocaleResource {
     dismiss: string;
     webOnlyNotice: string;
     appNotice: string;
+    loadingOfferings: string;
+    restore: string;
+    restoring: string;
+    subscriptionTerms: string;
   };
 
   // ─── contentRecommendations ────────────────────────────────

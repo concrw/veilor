@@ -4,6 +4,7 @@ import { supabase, veilorDb } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { useT } from "@/i18n/useT";
 import { isNativeApp } from "@/lib/platform";
+import { initializeRevenueCat, syncRevenueCatUserId } from "@/lib/revenuecat";
 
 export type OnboardingStep = 'welcome' | 'cq' | 'priper' | 'completed';
 
@@ -110,7 +111,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (event === 'INITIAL_SESSION') {
         setSession(sess ?? null);
         setUser(sess?.user ?? null);
-        if (sess?.user) await syncOnboarding(sess.user.id);
+        if (sess?.user) {
+          await syncOnboarding(sess.user.id);
+          
+          // RevenueCat 초기화 (네이티브 앱만)
+          if (isNativeApp()) {
+            const rcApiKey = import.meta.env.VITE_REVENUECAT_API_KEY;
+            if (rcApiKey) {
+              try {
+                await initializeRevenueCat({
+                  apiKey: rcApiKey,
+                  appUserId: sess.user.id,
+                });
+                await syncRevenueCatUserId(sess.user.id);
+              } catch (error) {
+                console.error('[AuthContext] RevenueCat initialization failed', error);
+              }
+            }
+          }
+        }
         setLoading(false);
         return;
       }
@@ -127,6 +146,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // setUser를 먼저 호출하면 Login.tsx useEffect가 loading=false 이전에
       // navigate('/')를 실행해 onboardingStep 초기값('welcome')으로 RootRedirect 렌더됨.
       await syncOnboarding(sess.user.id);
+      
+      // RevenueCat 초기화 (네이티브 앱만, SIGNED_IN 이벤트)
+      if (event === 'SIGNED_IN' && isNativeApp()) {
+        const rcApiKey = import.meta.env.VITE_REVENUECAT_API_KEY;
+        if (rcApiKey) {
+          try {
+            await initializeRevenueCat({
+              apiKey: rcApiKey,
+              appUserId: sess.user.id,
+            });
+            await syncRevenueCatUserId(sess.user.id);
+          } catch (error) {
+            console.error('[AuthContext] RevenueCat initialization failed', error);
+          }
+        }
+      }
+      
       setSession(sess);
       setUser(sess.user);
       setLoading(false);

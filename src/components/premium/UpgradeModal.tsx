@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { C } from '@/lib/colors';
 import { useT } from '@/i18n/useT';
 import { isNativeApp } from '@/lib/platform';
+import { getOfferings, purchasePackage, restorePurchases } from '@/lib/revenuecat';
 
 export type TriggerType =
   | 'codetalk_ai_limit'
@@ -78,6 +79,8 @@ export default function UpgradeModal({ open, onClose, trigger }: UpgradeModalPro
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [interestDone, setInterestDone] = useState(false);
+  const [offerings, setOfferings] = useState<any>(null);
+  const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +97,13 @@ export default function UpgradeModal({ open, onClose, trigger }: UpgradeModalPro
         user_id: user.id,
         feature: trigger,
       } as never).then(() => {});
+
+      // RevenueCat 상품 가져오기
+      getOfferings().then((currentOffering) => {
+        setOfferings(currentOffering);
+      }).catch((err) => {
+        console.error('Failed to load offerings', err);
+      });
     }
   }, [open, user, trigger, nativeApp]);
 
@@ -126,7 +136,52 @@ export default function UpgradeModal({ open, onClose, trigger }: UpgradeModalPro
   };
 
   const handleUpgrade = async () => {
-    await handleInterestRegister();
+    if (!nativeApp) {
+      await handleInterestRegister();
+      return;
+    }
+
+    // 네이티브 앱: RevenueCat 구매
+    if (!offerings || !offerings.availablePackages || offerings.availablePackages.length === 0) {
+      setError(s.errorRetry);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    // 첫 번째 패키지 선택 (또는 monthly 패키지)
+    const monthlyPackage = offerings.availablePackages.find((pkg: any) => 
+      pkg.identifier === '$rc_monthly' || pkg.packageType === 'MONTHLY'
+    ) || offerings.availablePackages[0];
+
+    const result = await purchasePackage(monthlyPackage.identifier);
+
+    if (result.success) {
+      logEvent('converted');
+      onClose();
+    } else if (result.userCancelled) {
+      // 사용자가 취소한 경우
+      setLoading(false);
+    } else {
+      setError(result.error || s.errorRetry);
+      setLoading(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    setRestoring(true);
+    setError(null);
+
+    const result = await restorePurchases();
+
+    if (result.success) {
+      onClose();
+    } else {
+      setError(result.error || s.errorRetry);
+    }
+
+    setRestoring(false);
   };
 
   const handleDismiss = async () => {
@@ -196,9 +251,79 @@ export default function UpgradeModal({ open, onClose, trigger }: UpgradeModalPro
           )}
 
           {nativeApp ? (
-            // 앱스토어 정책 준수: 결제 링크/CTA 버튼 없음, 안내 텍스트만
-            <div style={{ background: `${C.surface}`, border: `1px solid ${C.border}`, borderRadius: 12, padding: '16px', textAlign: 'center' }}>
-              <p style={{ fontSize: 13, color: C.text2, lineHeight: 1.6 }}>{s.appNotice}</p>
+            // 네이티브 앱: RevenueCat 인앱결제
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {offerings && offerings.availablePackages && offerings.availablePackages.length > 0 ? (
+                <>
+                  {offerings.availablePackages.map((pkg: any) => (
+                    <div
+                      key={pkg.identifier}
+                      style={{
+                        background: C.surface,
+                        border: `1px solid ${C.border}`,
+                        borderRadius: 12,
+                        padding: '14px 16px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div>
+                        <p style={{ fontSize: 14, fontWeight: 500, color: C.text, marginBottom: 4 }}>
+                          {pkg.product.title}
+                        </p>
+                        <p style={{ fontSize: 12, color: C.text3 }}>
+                          {pkg.product.description}
+                        </p>
+                      </div>
+                      <p style={{ fontSize: 15, fontWeight: 600, color: C.amberGold }}>
+                        {pkg.product.priceString}
+                      </p>
+                    </div>
+                  ))}
+                  
+                  <button
+                    onClick={handleUpgrade}
+                    disabled={loading}
+                    style={{
+                      background: `linear-gradient(135deg, ${C.amberGold}, ${C.amber})`,
+                      border: 'none',
+                      borderRadius: 12,
+                      padding: '14px 20px',
+                      fontSize: 15,
+                      fontWeight: 600,
+                      color: '#000',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      opacity: loading ? 0.6 : 1,
+                    }}
+                  >
+                    {loading ? s.processing : config.ctaText}
+                  </button>
+
+                  <button
+                    onClick={handleRestore}
+                    disabled={restoring}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      fontSize: 12,
+                      color: C.text4,
+                      cursor: restoring ? 'not-allowed' : 'pointer',
+                      padding: '4px 0',
+                    }}
+                  >
+                    {restoring ? s.restoring : s.restore}
+                  </button>
+
+                  <p style={{ fontSize: 10, color: C.text4, lineHeight: 1.5, textAlign: 'center' }}>
+                    {s.subscriptionTerms}
+                  </p>
+                </>
+              ) : (
+                <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: '16px', textAlign: 'center' }}>
+                  <p style={{ fontSize: 13, color: C.text2 }}>{s.loadingOfferings}</p>
+                </div>
+              )}
             </div>
           ) : interestDone ? (
             <div style={{ background: `${C.amberGold}10`, border: `1px solid ${C.amberGold}33`, borderRadius: 12, padding: '16px', textAlign: 'center' }}>

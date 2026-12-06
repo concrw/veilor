@@ -2732,6 +2732,10 @@ export const en: LocaleResource = {
     dismiss: 'Later',
     webOnlyNotice: 'This is a Pro feature.',
     appNotice: 'This is a Pro member feature.',
+    loadingOfferings: 'Loading subscription options...',
+    restore: 'Restore purchases',
+    restoring: 'Restoring...',
+    subscriptionTerms: 'Auto-renewing subscription. Cancel anytime from your account settings.',
   },
 
   // ─── contentRecommendations ────────────────────────────────

@@ -2735,6 +2735,10 @@ export const ja: LocaleResource = {
     dismiss: '後で',
     webOnlyNotice: 'Pro専用機能です。',
     appNotice: 'Proメンバー専用機能です。',
+    loadingOfferings: 'サブスクリプションを読み込み中...',
+    restore: '購入を復元',
+    restoring: '復元中...',
+    subscriptionTerms: '自動更新サブスクリプションです。いつでもアカウント設定から解約できます。',
   },
 
   // ─── contentRecommendations ────────────────────────────────

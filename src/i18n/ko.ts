@@ -2750,6 +2750,10 @@ export const ko: LocaleResource = {
     dismiss: '나중에',
     webOnlyNotice: 'Pro 전용 기능입니다.',
     appNotice: 'Pro 회원 전용 기능입니다.',
+    loadingOfferings: '구독 상품을 불러오는 중...',
+    restore: '구매 복원',
+    restoring: '복원 중...',
+    subscriptionTerms: '자동 갱신 구독입니다. 언제든지 계정 설정에서 취소할 수 있습니다.',
   },
 
   // ─── contentRecommendations ────────────────────────────────
